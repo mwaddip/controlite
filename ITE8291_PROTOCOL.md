@@ -21,6 +21,8 @@ This document describes the USB protocol and data structures for controlling per
 6. [Physical to Data Mapping](#physical-to-data-mapping)
 7. [Complete Key Mapping Table](#complete-key-mapping-table)
 8. [Example Implementation](#example-implementation)
+9. [Notes and Caveats](#notes-and-caveats)
+10. [Linux udev Rules](#linux-udev-rules)
 
 ---
 
@@ -663,7 +665,7 @@ void set_led(led_frame_t *frame, int row, int led,
 
 1. **Kernel Driver**: On Linux, you may need to detach the kernel HID driver before accessing the device directly.
 
-2. **Permissions**: Root/administrator privileges are typically required for raw USB access.
+2. **Permissions**: Raw USB access requires appropriate permissions. Use udev rules (see below) or run as root.
 
 3. **Brightness**: The brightness value in the enable command (0-50) acts as a global multiplier for all LED values.
 
@@ -672,6 +674,47 @@ void set_led(led_frame_t *frame, int row, int led,
 5. **ISO vs ANSI**: This mapping was created on an ISO layout keyboard. ANSI layouts may have slight differences (e.g., the extra backslash key position).
 
 6. **Timing**: No specific delays are required between transfers, but sending commands too rapidly may cause issues on some systems.
+
+---
+
+## Linux udev Rules
+
+To access the keyboard without root privileges, create a udev rule:
+
+```bash
+sudo tee /etc/udev/rules.d/99-ite8291.rules << 'EOF'
+# ITE 8291 Keyboard RGB Controller
+SUBSYSTEM=="usb", ATTR{idVendor}=="048d", ATTR{idProduct}=="600b", MODE="0666"
+EOF
+```
+
+Then reload the rules:
+
+```bash
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+```
+
+You may need to unplug and replug the keyboard, or reboot for the rules to take effect.
+
+### Alternative: Group-based access
+
+For tighter security, grant access only to a specific group:
+
+```bash
+sudo tee /etc/udev/rules.d/99-ite8291.rules << 'EOF'
+# ITE 8291 Keyboard RGB Controller
+SUBSYSTEM=="usb", ATTR{idVendor}=="048d", ATTR{idProduct}=="600b", MODE="0660", GROUP="plugdev"
+EOF
+```
+
+Then add your user to the `plugdev` group:
+
+```bash
+sudo usermod -aG plugdev $USER
+```
+
+Log out and back in for group membership to take effect.
 
 ---
 
